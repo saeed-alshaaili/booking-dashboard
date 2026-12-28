@@ -1,0 +1,1 @@
+{"description":"One-page bookings, capacity and revenue dashboard for a small tour/dive operator. Node.js, no dependencies.","engines":{"node":">=20"},"license":"MIT","main":"src/server.js","name":"booking-dashboard","scripts":{"start":"node src/server.js","test":"node --test"},"type":"module","version":"0.1.0"}
