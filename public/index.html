@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Booking Dashboard — Demo</title>
+<style>
+  :root{--bg:#0b1d26;--card:#122e3d;--ink:#e8f2f5;--muted:#8fb3c0;--teal:#1fb6a6;--amber:#f2b04e;--line:#1e4356}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+  header{padding:20px 24px 4px;display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;justify-content:space-between}
+  h1{font-size:22px;margin:0} .sub{color:var(--muted);font-size:13px}
+  main{padding:16px 24px 32px;display:grid;gap:16px;max-width:1100px;margin:0 auto}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .label{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+  .big{font-size:30px;font-weight:700;margin:6px 0 2px} .small{color:var(--muted);font-size:13px}
+  .bar{height:10px;background:#0a2735;border-radius:99px;overflow:hidden;margin-top:10px}
+  .bar>i{display:block;height:100%;background:var(--teal)}
+  .week{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+  .day{text-align:center;background:#0e2838;border:1px solid var(--line);border-radius:10px;padding:10px 4px}
+  .day .col{height:64px;display:flex;align-items:flex-end;justify-content:center;margin:8px 0}
+  .day .col>i{width:26px;background:var(--teal);border-radius:6px 6px 0 0;display:block}
+  .day.full .col>i{background:var(--amber)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+  .pill{padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600}
+  .confirmed{background:#0f3d36;color:#3fe0c8}.held{background:#42320f;color:var(--amber)}
+  .controls{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+  input,select{background:#0e2838;color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:8px 11px;font-size:14px}
+  h2{font-size:16px;margin:0 0 12px}
+  @media(max-width:640px){.week{grid-template-columns:repeat(4,1fr)} th:nth-child(5),td:nth-child(5){display:none}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Booking Dashboard</h1><div class="sub">Demo data · one boat, one departure a day</div></div>
+  <div class="sub" id="todayLabel"></div>
+</header>
+<main>
+  <section class="cards" id="cards"></section>
+  <section class="card"><h2>Next 7 days — seats taken</h2><div class="week" id="week"></div></section>
+  <section class="card">
+    <h2>Upcoming bookings</h2>
+    <div class="controls">
+      <input id="q" type="search" placeholder="Search name or ref…" aria-label="Search">
+      <select id="status" aria-label="Status"><option value="">All statuses</option><option value="confirmed">Confirmed</option><option value="held">Held</option></select>
+      <select id="activity" aria-label="Activity"><option value="">All activities</option><option value="fun_dive">2 dives</option><option value="discover">Discover Scuba</option><option value="snorkel">Snorkelling</option></select>
+    </div>
+    <table><thead><tr><th>Date</th><th>Guest</th><th>Activity</th><th>Guests</th><th>Source</th><th>Total</th><th>Status</th></tr></thead>
+    <tbody id="rows"></tbody></table>
+    <div class="small" id="empty" hidden>No bookings match.</div>
+  </section>
+  <section class="cards" id="mix"></section>
+</main>
+<script>
+const ACT={fun_dive:'2 dives',discover:'Discover Scuba',snorkel:'Snorkelling'};
+const SRC={whatsapp:'WhatsApp',website:'Website',partner:'Partner'};
+const money=n=>n.toLocaleString()+' OMR';
+const fmtDate=s=>new Date(s+'T00:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+let data;
+async function load(){
+  data=await (await fetch('/api/summary')).json();
+  document.getElementById('todayLabel').textContent=fmtDate(data.today.date);
+  const t=data.today,r=data.revenue;
+  document.getElementById('cards').innerHTML=`
+    <div class="card"><div class="label">Today on the boat</div><div class="big">${t.taken} / ${t.capacity}</div>
+      <div class="small">${t.available} seat(s) left · ${t.occupancyPct}% full</div>
+      <div class="bar"><i style="width:${t.occupancyPct}%"></i></div></div>
+    <div class="card"><div class="label">Revenue today</div><div class="big">${money(r.todayOmr)}</div>
+      <div class="small">${(r.todayOmr*10).toLocaleString()} AED · confirmed only</div></div>
+    <div class="card"><div class="label">Next 7 days</div><div class="big">${money(r.next7DaysOmr)}</div>
+      <div class="small">Month so far: ${money(r.monthOmr)}</div></div>
+    <div class="card"><div class="label">Held, not yet confirmed</div><div class="big">${money(r.pipelineOmr)}</div>
+      <div class="small">Pipeline — seats held, payment pending</div></div>`;
+  document.getElementById('week').innerHTML=data.week.map(d=>`
+    <div class="day ${d.available===0?'full':''}"><div class="small">${fmtDate(d.date)}</div>
+      <div class="col"><i style="height:${Math.max(6,d.occupancyPct*0.64)}px"></i></div>
+      <strong>${d.taken}/${d.capacity}</strong><div class="small">${money(d.revenueOmr)}</div></div>`).join('');
+  const mix=(title,obj,labels)=>`<div class="card"><div class="label">${title}</div>`+
+    Object.entries(obj).map(([k,v])=>`<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span>${labels[k]||k}</span><strong>${v} guests</strong></div>`).join('')+'</div>';
+  document.getElementById('mix').innerHTML=mix('Guests by activity',data.guestsByActivity,ACT)+mix('Guests by source',data.guestsBySource,SRC);
+  render();
+}
+function render(){
+  const q=document.getElementById('q').value.toLowerCase();
+  const st=document.getElementById('status').value, ac=document.getElementById('activity').value;
+  const rows=data.upcoming.filter(b=>(!st||b.status===st)&&(!ac||b.activity===ac)&&
+    (b.name.toLowerCase().includes(q)||b.id.toLowerCase().includes(q)));
+  document.getElementById('rows').innerHTML=rows.map(b=>`<tr>
+    <td>${fmtDate(b.date)}</td><td><strong>${b.name}</strong><div class="small">${b.id}</div></td>
+    <td>${ACT[b.activity]}</td><td>${b.guests}${b.ownGearGuests?` <span class="small">(${b.ownGearGuests} own gear)</span>`:''}</td>
+    <td>${SRC[b.source]||b.source}</td><td>${money(b.totalOmr)}<div class="small">${b.totalAed.toLocaleString()} AED</div></td>
+    <td><span class="pill ${b.status}">${b.status}</span></td></tr>`).join('');
+  document.getElementById('empty').hidden=rows.length>0;
+}
+['q','status','activity'].forEach(id=>document.getElementById(id).addEventListener('input',render));
+load();
+</script>
+</body>
+</html>
